@@ -67,7 +67,7 @@ $libStatut = ['EN_ATTENTE' => 'En attente', 'EXECUTEE' => 'Exécuté', 'ANNULEE'
           <tr>
             <td><?= h($r['code_consommateur']) ?><div class="small text-secondary"><?= h($r['nom_complet']) ?></div></td>
             <td><?= (int)$r['nb'] ?></td>
-            <td><?= h($r['depuis']) ?></td>
+            <td><?= h($r['depuis'] ?? '—') ?><?= !empty($r['avec_report']) ? ' <span class="badge bg-secondary">+ dette antérieure</span>' : '' ?></td>
             <td><?= h(money($r['solde'])) ?></td>
             <td><a class="btn btn-sm btn-outline-danger" href="?view=interventions&type=COUPURE&code=<?= urlencode($r['code_consommateur']) ?>">Préparer la coupure</a></td>
           </tr>

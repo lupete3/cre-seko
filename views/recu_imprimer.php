@@ -55,7 +55,7 @@ require_once __DIR__ . '/../includes/print_common.php';
     $quand   = strtotime((string)$r['date_paiement']);
     $numero  = (int)$r['id'] . '/' . date('Y', $quand);
     $solde   = max(0.0, (float)$r['tarif_applique'] - (float)$r['cumul']);
-    $motif   = 'Paiement facture électricité ' . periodeEnLettres($r['periode']) . ' (' . $r['code_consommateur'] . ')'
+    $motif   = ($r['periode'] === PERIODE_REPORT ? 'Paiement dette antérieure' : 'Paiement facture électricité ' . periodeEnLettres($r['periode'])) . ' (' . $r['code_consommateur'] . ')'
              . ($solde > 0 ? ' — solde restant ' . moneyPoints($solde) : '');
 ?>
 <div class="sheet">

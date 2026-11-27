@@ -1,4 +1,4 @@
-    <footer>CRE-SEKO GESTION · Version 3.0 · Monnaie : Franc congolais (FC)</footer>
+    <footer>CRE-SEKO GESTION · Version 3.2 (installable) · Monnaie : Franc congolais (FC)</footer>
   </main>
 </div>
 </body>

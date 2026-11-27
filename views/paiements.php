@@ -27,7 +27,7 @@
           <tbody>
             <?php foreach ($open as $f): $solde = $f['tarif_applique'] - $f['montant_paye']; ?>
               <tr>
-                <td><?= h($f['periode']) ?></td>
+                <td><?= h(periodeLibelle($f['periode'])) ?></td>
                 <td><?= h($f['numero']) ?></td>
                 <td><?= money($f['tarif_applique']) ?></td>
                 <td><?= money($solde) ?></td>

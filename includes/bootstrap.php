@@ -18,6 +18,7 @@ const MENU = [
     'documentation' => 'Documentation',
     'compte'        => 'Mon compte',
     'utilisateurs'  => 'Utilisateurs',
+    'maintenance'   => 'Maintenance',
 ];
 
 ensureDefaultAdmin($pdo);

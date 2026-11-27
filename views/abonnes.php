@@ -40,14 +40,45 @@
   </form>
 </div>
 
+<?php if ($e): $dd = $debt ?? null; $payee = $dd && (float)$dd['montant_paye'] > 0; ?>
+<div class="panel mb-4">
+  <h5>Dette antérieure de <?= h($e['code_consommateur']) ?></h5>
+  <p class="text-secondary small mb-2">Anciens impayés repris à l'ouverture de l'application. Ce montant est encaissé comme une facture (menu Paiements) et apparaît sur la ligne « Dette antérieure » des factures suivantes.</p>
+  <?php if ($dd): ?>
+    <p class="mb-2">Dette actuelle : <strong><?= h(money($dd['tarif_applique'])) ?></strong> — déjà payé : <?= h(money($dd['montant_paye'])) ?> — solde : <strong><?= h(money($dd['tarif_applique'] - $dd['montant_paye'])) ?></strong></p>
+  <?php else: ?>
+    <p class="mb-2">Aucune dette antérieure enregistrée.</p>
+  <?php endif; ?>
+  <?php if ($payee): ?>
+    <div class="small text-secondary">Cette dette a déjà été payée en partie : encaissez le solde dans le menu Paiements.</div>
+  <?php else: ?>
+  <form method="post" class="row g-2">
+    <input type="hidden" name="action" value="set_debt">
+    <input type="hidden" name="code" value="<?= h($e['code_consommateur']) ?>">
+    <div class="col-md-4"><input class="form-control" name="dette" inputmode="numeric" placeholder="Montant en FC (0 pour retirer)" value="<?= $dd ? (int)$dd['tarif_applique'] : '' ?>" required></div>
+    <div class="col-md-3"><button class="btn btn-primary">Enregistrer la dette</button></div>
+  </form>
+  <?php endif; ?>
+</div>
+<?php endif; ?>
+
 <?php if (isAdmin() && !$e): ?>
 <div class="panel mb-4">
   <h5>Importer des abonnés (fichier CSV)</h5>
-  <p class="text-secondary small">Colonnes, dans cet ordre : code ; nom ; téléphone ; quartier ; avenue ; catégorie (nom exact de la grille tarifaire) ; date d'abonnement ; nombre de maisons (facultatif, 1 par défaut). Dans Excel : Fichier › Enregistrer sous › CSV. Les codes déjà existants sont ignorés. <a href="?modele_abonnes=1">Télécharger le modèle</a></p>
+  <p class="text-secondary small">Colonnes, dans cet ordre : code ; nom ; téléphone ; quartier ; avenue ; catégorie (nom exact de la grille tarifaire) ; date d'abonnement ; nombre de maisons (facultatif, 1 par défaut) ; <strong>dette antérieure en FC</strong> (facultatif, 0 par défaut). Dans Excel : Fichier › Enregistrer sous › CSV. Les codes déjà existants sont ignorés. <a href="?modele_abonnes=1">Télécharger le modèle</a></p>
   <form method="post" enctype="multipart/form-data" class="row g-2" onsubmit="return confirm('Lancer l’importation ?')">
     <input type="hidden" name="action" value="import_subscribers">
     <div class="col-md-8"><input class="form-control" type="file" name="fichier" accept=".csv,.txt" required></div>
     <div class="col-md-4"><button class="btn btn-success w-100">Importer</button></div>
+  </form>
+</div>
+<div class="panel mb-4">
+  <h5>Importer des dettes antérieures (fichier CSV)</h5>
+  <p class="text-secondary small">Pour des abonnés <strong>déjà enregistrés</strong> : deux colonnes, <code>code ; dette_anterieure</code> (montant en FC). Si un abonné a déjà une dette non payée, elle est remplacée par le nouveau montant ; 0 la retire. <a href="?modele_dettes=1">Télécharger le modèle</a></p>
+  <form method="post" enctype="multipart/form-data" class="row g-2" onsubmit="return confirm('Importer ces dettes antérieures ?')">
+    <input type="hidden" name="action" value="import_debts">
+    <div class="col-md-8"><input class="form-control" type="file" name="fichier_dettes" accept=".csv,.txt" required></div>
+    <div class="col-md-4"><button class="btn btn-success w-100">Importer les dettes</button></div>
   </form>
 </div>
 <?php endif; ?>

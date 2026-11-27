@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-foreach (['categories', 'subscribers', 'invoices', 'payments', 'interventions', 'users'] as $f) {
+foreach (['categories', 'subscribers', 'invoices', 'payments', 'interventions', 'users', 'maintenance'] as $f) {
     require __DIR__ . "/$f.php";
 }
 
@@ -24,10 +24,13 @@ function handlePost(PDO $pdo, string $action, string $view): string {
         'batch_invoice'        => ['action_batch_invoice', $fact],
         'import_subscribers'   => ['action_import_subscribers', $fact],
         'invoice'              => ['action_invoice', $fact],
+        'set_debt'             => ['action_set_debt', $fact],
+        'import_debts'         => ['action_import_debts', $admin],
         'payment'              => ['action_payment', ['ADMIN', 'CAISSIER']],
         'intervention'         => ['action_intervention', ['ADMIN', 'SUPERVISEUR', 'FACTURIER']],
         'execute_intervention' => ['action_execute_intervention', ['ADMIN', 'SUPERVISEUR', 'TECHNICIEN']],
         'cancel_intervention'  => ['action_cancel_intervention', ['ADMIN', 'SUPERVISEUR', 'FACTURIER']],
+        'reset_data'           => ['action_reset_data', $admin],
         'create_user'          => ['action_create_user', $admin],
         'update_user'          => ['action_update_user', $admin],
         'reset_password'       => ['action_reset_password', $admin],

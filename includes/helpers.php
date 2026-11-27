@@ -132,6 +132,7 @@ function dateFr(?string $d): string { return $d ? date('d/m/Y', strtotime($d)) :
 
 /** Période AAAA-MM → « NOVEMBRE 2026 ». */
 function periodeEnLettres(string $p): string {
+    if ($p === PERIODE_REPORT) return 'DETTE ANTÉRIEURE';
     $mois = ['01' => 'JANVIER', '02' => 'FÉVRIER', '03' => 'MARS', '04' => 'AVRIL', '05' => 'MAI', '06' => 'JUIN',
              '07' => 'JUILLET', '08' => 'AOÛT', '09' => 'SEPTEMBRE', '10' => 'OCTOBRE', '11' => 'NOVEMBRE', '12' => 'DÉCEMBRE'];
     return ($mois[substr($p, 5, 2)] ?? $p) . ' ' . substr($p, 0, 4);
@@ -147,3 +148,18 @@ function montantEnLettresPhrase($amount): string {
 
 /** Montant avec point comme séparateur de milliers : « 25.000 FC ». */
 function moneyPoints($n): string { return number_format((float)$n, 0, ',', '.') . ' FC'; }
+
+/** Période réservée à la « facture de report » : la dette antérieure reprise à l'ouverture de l'application. */
+const PERIODE_REPORT = '0000-00';
+
+/** Libellé d'une période pour l'écran (la facture de report s'affiche « Dette antérieure »). */
+function periodeLibelle(string $p): string { return $p === PERIODE_REPORT ? 'Dette antérieure' : $p; }
+
+/** Lit un montant en FC saisi à la main ou venant d'Excel (« 25000 », « 25 000 », « 25.000 », « 25 000 FC »). null si illisible. */
+function parseMontantFc(string $raw): ?int {
+    $t = preg_replace('/(FC|CDF)$/iu', '', str_replace(["\xC2\xA0", ' '], '', trim($raw)));
+    if ($t === '') return 0;
+    if (preg_match('~^\d+([.,]0{1,2})?$~', $t)) return (int)preg_replace('~[.,].*$~', '', $t);
+    if (preg_match('~^\d{1,3}([.,]\d{3})+$~', $t)) return (int)str_replace(['.', ','], '', $t);
+    return null;
+}

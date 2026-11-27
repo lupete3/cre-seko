@@ -47,7 +47,7 @@
           <tr>
             <td><?= h($f['numero']) ?></td>
             <td><?= h($f['code_consommateur'] . ' — ' . $f['nom_complet']) ?></td>
-            <td><?= h($f['periode']) ?></td>
+            <td><?= h(periodeLibelle($f['periode'])) ?></td>
             <td><?= h($f['categorie_nom']) ?></td>
             <td><?= money($f['tarif_applique']) ?><?php if ($f['nombre_unites'] > 1): ?><small class="text-secondary d-block"><?= (int)$f['nombre_unites'] ?> × <?= money($f['tarif_applique'] / $f['nombre_unites']) ?></small><?php endif; ?></td>
             <td><?= money($f['montant_paye']) ?></td>

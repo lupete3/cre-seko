@@ -1,4 +1,4 @@
-CRE-SEKO GESTION — VERSION 3.0 (MySQL / XAMPP)
+CRE-SEKO GESTION — VERSION 3.2 (MySQL / XAMPP)
 ==============================================
 
 INSTALLATION (une seule fois)
@@ -105,6 +105,22 @@ NOUVEAUTÉS DE LA VERSION 3.0
   listes d'aide (abonnés en retard, abonnés coupés qui ont soldé), contrôles (pas de coupure d'un abonné déjà coupé...),
   annulation d'un ordre en attente.
 
+DETTES ANTÉRIEURES (reprise des anciens impayés) — version 3.1
+- Une dette globale par abonné, enregistrée comme une « facture de report » (affichée « Dette antérieure »).
+- 3 façons de la saisir : 9e colonne « dette_anterieure » de l'importation des abonnés ; menu Abonnés > « Importer des
+  dettes antérieures » (fichier code ; montant) pour des abonnés déjà enregistrés ; bouton « Modifier » d'un abonné > « Dette antérieure ».
+- Elle s'encaisse dans le menu Paiements (total ou partiel, avec reçu) et s'ajoute à la ligne « Dette antérieure » des factures suivantes.
+- Modifiable (ou 0 pour retirer) tant qu'aucun paiement n'a été fait dessus.
+
+MAINTENANCE (administrateur) — version 3.2
+- Menu « Maintenance » : sauvegarde complète en .sql, et « data reset » (effacement définitif des opérations, ou des opérations
+  et abonnés, ou de tout y compris la grille tarifaire). Les utilisateurs et le journal sont toujours conservés.
+  Garde-fous : sauvegarde cochée, mot EFFACER à taper, mot de passe de l'administrateur, double confirmation.
+
 LIMITES DE CETTE VERSION
 Pas encore : reçus PDF, rapports, annulation de paiement.
 Ne pas exposer l'application sur Internet.
+
+
+INSTALLATION SUR TELEPHONE (PWA)
+Même Wi-Fi que le PC : ouvrir http://IP-DU-PC/cre-seko dans Chrome, menu ⋮ > Ajouter à l'écran d'accueil. L'installation complète (bouton Installer) nécessite HTTPS une fois l'application en ligne.

@@ -15,7 +15,9 @@ if (!logged()) {
     exit;
 }
 
+if (isset($_GET['sauvegarde']) && roleIn(['ADMIN'])) downloadBackup($pdo);
 if (isset($_GET['modele_abonnes'])) downloadSubscriberTemplate();
+if (isset($_GET['modele_dettes'])) downloadDebtTemplate();
 
 if ((isset($_GET['recu']) && !roleIn(['ADMIN', 'SUPERVISEUR', 'CAISSIER']))
     || (isset($_GET['imprimer']) && !roleIn(['ADMIN', 'SUPERVISEUR', 'FACTURIER', 'CAISSIER']))) {

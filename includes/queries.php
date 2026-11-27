@@ -13,7 +13,7 @@ function loadViewData(PDO $pdo, string $view): array {
                 'abonnes'  => (int)$pdo->query("SELECT COUNT(*) FROM abonnes")->fetchColumn(),
                 'actifs'   => (int)$pdo->query("SELECT COUNT(*) FROM abonnes WHERE statut='ACTIF'")->fetchColumn(),
                 'coupes'   => (int)$pdo->query("SELECT COUNT(*) FROM abonnes WHERE statut='COUPE'")->fetchColumn(),
-                'factures' => (int)$pdo->query("SELECT COUNT(*) FROM factures WHERE statut<>'ANNULEE'")->fetchColumn(),
+                'factures' => (int)$pdo->query("SELECT COUNT(*) FROM factures WHERE statut<>'ANNULEE' AND periode<>'" . PERIODE_REPORT . "'")->fetchColumn(),
                 'encaisse' => (float)$pdo->query("SELECT COALESCE(SUM(montant),0) FROM paiements WHERE annule=0")->fetchColumn(),
                 'impayes'  => (float)$pdo->query("SELECT COALESCE(SUM(tarif_applique-montant_paye),0) FROM factures WHERE statut IN ('IMPAYEE','PARTIELLE')")->fetchColumn(),
             ]];
@@ -33,6 +33,12 @@ function loadViewData(PDO $pdo, string $view): array {
                 'abonnes a JOIN categories c ON c.id=a.categorie_id WHERE ' . implode(' AND ', $where),
                 $args, 'a.code_consommateur', pageParam());
             $editing = isset($_GET['edit']) ? fetchSubscriber($pdo, (string)$_GET['edit']) : null;
+            $debt = null;
+            if ($editing) {
+                $d = $pdo->prepare("SELECT * FROM factures WHERE code_consommateur=? AND periode=? AND statut<>'ANNULEE'");
+                $d->execute([$editing['code_consommateur'], PERIODE_REPORT]);
+                $debt = $d->fetch() ?: null;
+            }
             $prefill = null;                                   // bouton « + Usage »
             if (!$editing && isset($_GET['usage']) && ($src = fetchSubscriber($pdo, (string)$_GET['usage']))) {
                 try {
@@ -41,7 +47,7 @@ function loadViewData(PDO $pdo, string $view): array {
                 } catch (RuntimeException $ex) { $_SESSION['flash'] = $ex->getMessage(); }
             }
             return ['categories' => fetchCategories($pdo), 'subscribers' => $rows, 'total' => $total, 'pages' => $pages,
-                    'page' => $page, 'q' => $q, 'statut' => $statut, 'editing' => $editing, 'prefill' => $prefill];
+                    'page' => $page, 'q' => $q, 'statut' => $statut, 'editing' => $editing, 'debt' => $debt, 'prefill' => $prefill];
 
         case 'factures':
             $where = ['1=1']; $args = [];
@@ -89,6 +95,9 @@ function loadViewData(PDO $pdo, string $view): array {
                     'pre' => ['type' => in_array($_GET['type'] ?? '', ['COUPURE', 'REMISE'], true) ? $_GET['type'] : 'COUPURE',
                               'code' => trim((string)($_GET['code'] ?? ''))]];
 
+        case 'maintenance':
+            return ['counts' => dataCounts($pdo)];
+
         case 'utilisateurs':
             return ['users' => $pdo->query("SELECT * FROM utilisateurs ORDER BY actif DESC, nom")->fetchAll(),
                     'journal' => $pdo->query("SELECT j.*, u.username FROM journal_activites j LEFT JOIN utilisateurs u ON u.id=j.utilisateur_id ORDER BY j.id DESC LIMIT 100")->fetchAll()];
@@ -127,12 +136,12 @@ function fetchInvoicesForPrint(PDO $pdo, array $p): array {
              LEFT JOIN categories c ON c.nom=f.categorie_nom";
 
     if (ctype_digit((string)$p['imprimer'])) {
-        $s = $pdo->prepare("SELECT $select $from WHERE f.id=?");
+        $s = $pdo->prepare("SELECT $select $from WHERE f.id=? AND f.periode<>'" . PERIODE_REPORT . "'");
         $s->execute([(int)$p['imprimer']]);
         return $s->fetchAll();
     }
 
-    $where = ['1=1']; $args = [];
+    $where = ["f.periode<>'" . PERIODE_REPORT . "'"]; $args = [];
     $q = trim((string)($p['q'] ?? ''));
     if ($q !== '') {
         $where[] = '(f.numero LIKE ? OR f.code_consommateur LIKE ? OR a.nom_complet LIKE ?)';
@@ -165,7 +174,7 @@ function fetchReceipt(PDO $pdo, int $id): ?array {
 
 /** Abonnés ACTIFS ayant au moins $min factures ouvertes et aucun ordre en attente (candidats à la coupure). */
 function fetchLateSubscribers(PDO $pdo, int $min): array {
-    $s = $pdo->prepare("SELECT a.code_consommateur, a.nom_complet, COUNT(*) AS nb, MIN(f.periode) AS depuis,
+    $s = $pdo->prepare("SELECT a.code_consommateur, a.nom_complet, COUNT(*) AS nb, MIN(IF(f.periode='" . PERIODE_REPORT . "', NULL, f.periode)) AS depuis, MAX(f.periode='" . PERIODE_REPORT . "') AS avec_report,
             SUM(f.tarif_applique-f.montant_paye) AS solde
         FROM abonnes a JOIN factures f ON f.code_consommateur=a.code_consommateur AND f.statut IN ('IMPAYEE','PARTIELLE')
         WHERE a.statut='ACTIF'

@@ -62,8 +62,9 @@ function action_subscriber_status(PDO $pdo): void {
 function downloadSubscriberTemplate(): void {
     header('Content-Type: text/csv; charset=utf-8');
     header('Content-Disposition: attachment; filename="modele_abonnes.csv"');
-    echo "\xEF\xBB\xBF" . "code;nom;telephone;quartier;avenue;categorie;date_abonnement;nombre_maisons\r\n"
-       . "A/a1/0001A;Jean Mukamba;0990000000;Centre;Avenue de la Paix;Domestique;2026-01-15;1\r\n";
+    echo "\xEF\xBB\xBF" . "code;nom;telephone;quartier;avenue;categorie;date_abonnement;nombre_maisons;dette_anterieure\r\n"
+       . "A/a1/0001A;Jean Mukamba;0990000000;Centre;Avenue de la Paix;Domestique;2026-01-15;1;0\r\n"
+       . "A/a1/0002A;Marie Bahati;0990000001;Butwa;Avenue du Marché;Commercial;2026-01-15;1;150000\r\n";
     exit;
 }
 
@@ -83,11 +84,12 @@ function action_import_subscribers(PDO $pdo): void {
     $delim = substr_count($first, ';') >= substr_count($first, ',') ? ';' : ',';
 
     $cats = [];
-    foreach ($pdo->query("SELECT id,nom FROM categories WHERE actif=1") as $c) $cats[mb_strtolower($c['nom'])] = (int)$c['id'];
+    $catNames = [];
+    foreach ($pdo->query("SELECT id,nom FROM categories WHERE actif=1") as $c) { $cats[mb_strtolower($c['nom'])] = (int)$c['id']; $catNames[(int)$c['id']] = $c['nom']; }
     $existing = array_flip(array_map('mb_strtolower', $pdo->query("SELECT code_consommateur FROM abonnes")->fetchAll(PDO::FETCH_COLUMN)));
 
     $ins = $pdo->prepare("INSERT INTO abonnes(code_consommateur,nom_complet,telephone,quartier,avenue,cabine,axe,categorie_id,date_abonnement,nombre_unites) VALUES(?,?,?,?,?,?,?,?,?,?)");
-    $ok = 0; $dup = 0; $errors = [];
+    $ok = 0; $dup = 0; $debts = 0; $errors = [];
 
     $pdo->beginTransaction();
     foreach ($lines as $i => $line) {
@@ -95,7 +97,9 @@ function action_import_subscribers(PDO $pdo): void {
         if (trim($line) === '') continue;
         $r = array_map('trim', str_getcsv($line, $delim));
         if ($i === 0 && mb_strtolower($r[0]) === 'code') continue;          // ligne d'en-tête
-        [$code, $nom, $tel, $quartier, $avenue, $catName, $date, $unitsRaw] = array_pad($r, 8, '');
+        [$code, $nom, $tel, $quartier, $avenue, $catName, $date, $unitsRaw, $detteRaw] = array_pad($r, 9, '');
+        $dette = parseMontantFc($detteRaw);
+        if ($dette === null) { $errors[] = "ligne $n : dette antérieure « $detteRaw » invalide"; continue; }
         if ($unitsRaw === '') $units = 1;
         elseif (ctype_digit($unitsRaw) && (int)$unitsRaw >= 1 && (int)$unitsRaw <= 99) $units = (int)$unitsRaw;
         else { $errors[] = "ligne $n : nombre de maisons « $unitsRaw » invalide"; continue; }
@@ -117,12 +121,22 @@ function action_import_subscribers(PDO $pdo): void {
         if (isset($existing[$key])) { $dup++; continue; }
         $ins->execute([$code, mb_substr($nom, 0, 150), mb_substr($tel, 0, 30), mb_substr($quartier, 0, 100), mb_substr($avenue, 0, 100), trim($parts[0]), trim($parts[1]), $catId, $d, $units]);
         $existing[$key] = true;
+        if ($dette > 0) { setOpeningDebt($pdo, $code, (float)$dette, $catNames[$catId]); $debts++; }
         $ok++;
     }
     $pdo->commit();
 
     logAction($pdo, 'IMPORT_ABONNES', "$ok ajouté(s), $dup existant(s), " . count($errors) . ' rejeté(s)');
-    $msg = "Importation : $ok abonné(s) ajouté(s), $dup déjà existant(s), " . count($errors) . ' ligne(s) rejetée(s).';
+    $msg = "Importation : $ok abonné(s) ajouté(s)" . ($debts ? " dont $debts avec dette antérieure" : '') . ", $dup déjà existant(s), " . count($errors) . ' ligne(s) rejetée(s).';
     if ($errors) $msg .= ' Rejets : ' . implode(' ; ', array_slice($errors, 0, 8)) . (count($errors) > 8 ? ' ; …' : '');
     $_SESSION['flash'] = $msg;
+}
+
+function downloadDebtTemplate(): void {
+    header('Content-Type: text/csv; charset=utf-8');
+    header('Content-Disposition: attachment; filename="modele_dettes.csv"');
+    echo "\xEF\xBB\xBF" . "code;dette_anterieure\r\n"
+       . "A/a1/0001A;150000\r\n"
+       . "A/a1/0002A;75000\r\n";
+    exit;
 }

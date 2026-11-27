@@ -38,8 +38,16 @@
     <p>On utilise un code par usage, avec une lettre à la fin : <code>A/a1/0001A</code> (domestique), <code>A/a1/0001B</code> (kiosque), <code>A/a1/0001C</code> (poste à souder). Le bouton « + Usage » prépare le formulaire avec la prochaine lettre libre. Chaque code a sa facture, ses paiements et sa coupure.</p>
     <h6>Plusieurs maisons, même catégorie</h6>
     <p><strong>Factures séparées</strong> : un code par maison, « Maisons » = 1. <strong>Facture partagée</strong> : un seul code et le nombre de maisons ; la facture vaut alors « nombre × tarif ».</p>
+    <h6>Dettes antérieures (reprise des anciens impayés)</h6>
+    <p>Quand vous démarrez l'application, certains abonnés ont déjà une dette. On la reprend une seule fois, sous forme d'un montant global par abonné (la « facture de report ») :</p>
+    <ul>
+      <li><strong>Dans l'importation des abonnés</strong> : 9<sup>e</sup> colonne « dette_anterieure » (en FC, vide ou 0 s'il n'y a pas de dette).</li>
+      <li><strong>Pour des abonnés déjà enregistrés</strong> : menu Abonnés → « Importer des dettes antérieures » (fichier à 2 colonnes : code ; montant).</li>
+      <li><strong>Un seul abonné</strong> : bouton « Modifier » de l'abonné → « Dette antérieure ».</li>
+    </ul>
+    <p>La dette s'affiche « Dette antérieure » dans les listes, s'encaisse dans le menu Paiements (total ou en plusieurs fois, avec reçu) et s'ajoute à la ligne « Dette antérieure » des factures suivantes. Tant qu'aucun paiement n'a été fait dessus, le montant peut être corrigé ; 0 retire la dette. Elle compte comme une facture ouverte dans la liste des abonnés en retard.</p>
     <h6>Importation en masse</h6>
-    <p>Menu Abonnés → « Importer des abonnés » : fichier CSV (modèle téléchargeable). Créez d'abord les catégories ; les codes déjà existants sont ignorés et les lignes invalides sont signalées.</p>
+    <p>Menu Abonnés → « Importer des abonnés » : fichier CSV (modèle téléchargeable, avec la colonne facultative des dettes). Créez d'abord les catégories ; les codes déjà existants sont ignorés et les lignes invalides sont signalées.</p>
   </div>
 </details>
 
@@ -122,6 +130,8 @@
     <p>Ouvrez <code>http://localhost/phpmyadmin</code> → base <code>cre_seko_db</code> → Exporter → Exécuter. Conservez le fichier .sql sur une clé USB.</p>
     <h6>Mettre à jour l'application</h6>
     <p>Faites d'abord une sauvegarde, puis copiez le dossier <code>cre-seko</code> par-dessus <code>C:\xampp\htdocs\cre-seko</code> (remplacer). Vos données sont dans MySQL : elles ne sont pas effacées. Si vous avez modifié <code>config/database.php</code>, gardez votre ancien fichier.</p>
+    <h6>Maintenance : sauvegarde et effacement des données (administrateur)</h6>
+    <p>Le menu <strong>Maintenance</strong> permet de télécharger une sauvegarde complète (.sql) et d'<strong>effacer définitivement</strong> les données (« data reset ») : soit les opérations seulement (factures, paiements, coupures), soit aussi les abonnés, soit tout y compris la grille tarifaire. Les utilisateurs et le journal sont toujours conservés. L'effacement demande une sauvegarde cochée, le mot EFFACER et votre mot de passe. Pour restaurer une sauvegarde : phpMyAdmin → base <code>cre_seko_db</code> → Importer.</p>
     <h6>Si ça ne marche pas</h6>
     <ul>
       <li>« Connexion MySQL impossible » : démarrez MySQL dans XAMPP.</li>
@@ -132,6 +142,16 @@
       <li>Facture ou reçu coupé à l'impression : vérifiez A4, Portrait, marges « Par défaut », échelle 100 %.</li>
     </ul>
     <p class="mb-0">Ne pas exposer l'application sur Internet.</p>
+  </div>
+</details>
+
+<details class="doc-section" id="telephone">
+  <summary>8. Installer l'application sur le téléphone</summary>
+  <div class="doc-body">
+    <p>Le téléphone et l'ordinateur (où tourne XAMPP) doivent être sur le <strong>même Wi-Fi</strong>. Trouvez l'adresse IP du PC (commande <code>ipconfig</code>, ligne « Adresse IPv4 », par exemple 192.168.1.10).</p>
+    <p>Sur le téléphone, ouvrez Chrome et allez à <code>http://192.168.1.10/cre-seko</code>, puis menu ⋮ → <strong>Ajouter à l'écran d'accueil</strong>. L'icône CRE-SEKO apparaît et l'application s'ouvre en plein écran.</p>
+    <p>Si la page ne s'ouvre pas : autorisez Apache dans le pare-feu Windows (réseau privé). Une fois l'application en ligne avec HTTPS, Chrome proposera le bouton « Installer l'application » complet.</p>
+    <p>Les données restent sur le serveur : sans connexion au serveur, un message « Connexion impossible » s'affiche.</p>
   </div>
 </details>
 

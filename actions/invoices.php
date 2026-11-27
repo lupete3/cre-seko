@@ -67,3 +67,81 @@ function action_batch_invoice(PDO $pdo): void {
     if ($noTariff) $msg .= ", $noTariff ignorée(s) (tarif de catégorie non défini)";
     $_SESSION['flash'] = $msg . '.';
 }
+
+/**
+ * Dette antérieure d'un abonné (reprise des anciens impayés) : une « facture de report » unique
+ * (période 0000-00) qui s'encaisse comme une facture normale et s'ajoute à la « dette antérieure »
+ * imprimée sur les factures suivantes. Montant 0 = retirer la dette.
+ * Retourne : créée | modifiée | retirée | inchangée.
+ */
+function setOpeningDebt(PDO $pdo, string $code, float $amount, string $categorie): string {
+    $s = $pdo->prepare("SELECT * FROM factures WHERE code_consommateur=? AND periode=?");
+    $s->execute([$code, PERIODE_REPORT]);
+    $f = $s->fetch();
+    if ($f) {
+        if ((float)$f['montant_paye'] > 0) {
+            throw new RuntimeException("La dette de $code a déjà été payée en partie : elle ne peut plus être modifiée ici.");
+        }
+        if ((float)$f['tarif_applique'] === $amount && ($amount > 0) === ($f['statut'] === 'IMPAYEE')) return 'inchangée';
+        $s = $pdo->prepare("UPDATE factures SET tarif_applique=?, statut=? WHERE id=?");
+        $s->execute([$amount, $amount > 0 ? 'IMPAYEE' : 'ANNULEE', $f['id']]);
+        return $amount > 0 ? 'modifiée' : 'retirée';
+    }
+    if ($amount <= 0) return 'inchangée';
+    $num = 'R-' . str_replace('/', '-', $code);
+    $s = $pdo->prepare("INSERT INTO factures(numero,code_consommateur,periode,categorie_nom,tarif_applique,date_emission,nombre_unites) VALUES(?,?,?,?,?,?,1)");
+    $s->execute([$num, $code, PERIODE_REPORT, $categorie, $amount, date('Y-m-d')]);
+    return 'créée';
+}
+
+/** Saisie de la dette antérieure d'un seul abonné (page Modifier l'abonné). */
+function action_set_debt(PDO $pdo): void {
+    $code = trim((string)($_POST['code'] ?? ''));
+    $a = fetchSubscriber($pdo, $code);
+    if (!$a) throw new RuntimeException("Aucun abonné avec le code « $code ».");
+    $amount = parseMontantFc((string)($_POST['dette'] ?? ''));
+    if ($amount === null) throw new RuntimeException('Montant invalide. Saisissez un nombre entier en FC (ex. 150000).');
+    $s = $pdo->prepare("SELECT nom FROM categories WHERE id=?");
+    $s->execute([$a['categorie_id']]);
+    $r = setOpeningDebt($pdo, $code, (float)$amount, (string)$s->fetchColumn());
+    logAction($pdo, 'DETTE_ANTERIEURE', "$code : $amount FC ($r)");
+    $_SESSION['flash'] = $r === 'inchangée' ? 'Aucun changement.' : "Dette antérieure de $code $r (" . money($amount) . ').';
+}
+
+/** Importation des dettes antérieures : fichier CSV « code ; dette_anterieure ». */
+function action_import_debts(PDO $pdo): void {
+    requireAdmin();
+    set_time_limit(300);
+    $f = $_FILES['fichier_dettes'] ?? null;
+    if (!$f || $f['error'] !== UPLOAD_ERR_OK) throw new RuntimeException('Fichier non reçu. Choisissez un fichier .csv.');
+    $content = preg_replace('/^\xEF\xBB\xBF/', '', (string)file_get_contents($f['tmp_name']));
+    if (!mb_check_encoding($content, 'UTF-8')) $content = mb_convert_encoding($content, 'UTF-8', 'Windows-1252');
+    $lines = preg_split('/\r\n|\n|\r/', $content);
+    $first = $lines[0] ?? '';
+    $delim = substr_count($first, ';') >= substr_count($first, ',') ? ';' : ',';
+
+    $sel = $pdo->prepare("SELECT a.code_consommateur, c.nom FROM abonnes a JOIN categories c ON c.id=a.categorie_id WHERE a.code_consommateur=?");
+    $count = ['créée' => 0, 'modifiée' => 0, 'retirée' => 0, 'inchangée' => 0];
+    $errors = [];
+    $pdo->beginTransaction();
+    foreach ($lines as $i => $line) {
+        $n = $i + 1;
+        if (trim($line) === '') continue;
+        $r = array_map('trim', str_getcsv($line, $delim));
+        if ($i === 0 && mb_strtolower($r[0]) === 'code') continue;
+        [$code, $raw] = array_pad($r, 2, '');
+        $amount = parseMontantFc($raw);
+        if ($amount === null) { $errors[] = "ligne $n : montant « $raw » invalide"; continue; }
+        $sel->execute([$code]);
+        $a = $sel->fetch();
+        if (!$a) { $errors[] = "ligne $n : code « $code » inconnu"; continue; }
+        try {
+            $count[setOpeningDebt($pdo, $a['code_consommateur'], (float)$amount, $a['nom'])]++;
+        } catch (RuntimeException $e) { $errors[] = "ligne $n : " . $e->getMessage(); }
+    }
+    $pdo->commit();
+    logAction($pdo, 'IMPORT_DETTES', "{$count['créée']} créée(s), {$count['modifiée']} modifiée(s), " . count($errors) . ' rejet(s)');
+    $msg = "Dettes antérieures : {$count['créée']} créée(s), {$count['modifiée']} modifiée(s), {$count['retirée']} retirée(s), {$count['inchangée']} inchangée(s), " . count($errors) . ' ligne(s) rejetée(s).';
+    if ($errors) $msg .= ' Rejets : ' . implode(' ; ', array_slice($errors, 0, 8)) . (count($errors) > 8 ? ' ; …' : '');
+    $_SESSION['flash'] = $msg;
+}

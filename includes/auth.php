@@ -23,6 +23,7 @@ const VIEW_ROLES = [
     'documentation' => ['ADMIN', 'SUPERVISEUR', 'FACTURIER', 'CAISSIER', 'TECHNICIEN'],
     'compte'        => ['ADMIN', 'SUPERVISEUR', 'FACTURIER', 'CAISSIER', 'TECHNICIEN'],
     'utilisateurs'  => ['ADMIN'],
+    'maintenance'   => ['ADMIN'],
 ];
 
 function userRole(): string { return (string)($_SESSION['user']['role'] ?? ''); }
