@@ -25,7 +25,6 @@
       <input class="form-control mb-4" type="password" name="password" required>
       <button class="btn btn-primary w-100">Se connecter</button>
     </form>
-    <small class="text-secondary d-block mt-3">Premier accès : admin / ChangeMe123!</small>
   </div>
 </body>
 </html>
